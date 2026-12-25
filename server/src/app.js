@@ -8,14 +8,31 @@ import requestRoutes from "./routes/requestRoutes.js";
 
 const app = express();
 
-const allowedOrigin =
-  process.env.CLIENT_ORIGIN || "http://localhost:5173";
+const defaultAllowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://library-management-system-puce-eight.vercel.app",
+];
+
+function normalizeOrigin(origin) {
+  return typeof origin === "string" ? origin.trim().replace(/\/+$/, "") : "";
+}
+
+function getAllowedOrigins() {
+  const configured = (process.env.CLIENT_ORIGIN || "")
+    .split(",")
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  return new Set([...defaultAllowedOrigins, ...configured]);
+}
 
 app.use((req, res, next) => {
-  const origin = req.headers.origin;
+  const origin = normalizeOrigin(req.headers.origin);
+  const isAllowedOrigin = Boolean(origin && getAllowedOrigins().has(origin));
 
-  if (origin === allowedOrigin) {
-    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+  if (isAllowedOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader(
       "Access-Control-Allow-Headers",
@@ -28,7 +45,7 @@ app.use((req, res, next) => {
   }
 
   if (req.method === "OPTIONS") {
-    if (origin !== allowedOrigin) {
+    if (!isAllowedOrigin) {
       return res.sendStatus(403);
     }
 
