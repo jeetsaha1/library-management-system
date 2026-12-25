@@ -8,7 +8,8 @@ import requestRoutes from "./routes/requestRoutes.js";
 
 const app = express();
 
-const allowedOrigin = "http://localhost:5173";
+const allowedOrigin =
+  process.env.CLIENT_ORIGIN || "http://localhost:5173";
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;

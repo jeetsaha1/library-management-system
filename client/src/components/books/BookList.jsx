@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import api from "../../services/api";
 import Loading from "../common/Loading";
 import ErrorMessage from "../common/ErrorMessage";
@@ -12,6 +12,8 @@ export default function BookList({ role, onBorrowSuccess }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All subjects");
+  const [visibleCount, setVisibleCount] = useState(24);
   const [selectedBook, setSelectedBook] = useState(null); // for view details modal
   const [editingBook, setEditingBook] = useState(null); // for edit modal
   const [isCreating, setIsCreating] = useState(false); // for create modal
@@ -21,6 +23,7 @@ export default function BookList({ role, onBorrowSuccess }) {
   const [formData, setFormData] = useState({
     title: "",
     author: "",
+    category: "",
     isbn: "",
     totalCopies: 1,
   });
@@ -34,7 +37,7 @@ export default function BookList({ role, onBorrowSuccess }) {
       const endpoint = search.trim()
         ? `/books?search=${encodeURIComponent(search.trim())}`
         : "/books";
-      
+
       const promises = [api.get(endpoint)];
       if (role === "member") {
         promises.push(api.get("/requests/my").catch(() => ({ data: { data: [] } })));
@@ -42,6 +45,7 @@ export default function BookList({ role, onBorrowSuccess }) {
 
       const results = await Promise.all(promises);
       setBooks(results[0].data.data || []);
+      setVisibleCount(24);
       if (results[1]) {
         setMyRequests(results[1].data.data || []);
       }
@@ -52,12 +56,28 @@ export default function BookList({ role, onBorrowSuccess }) {
     }
   }
 
+  const categories = useMemo(
+    () => [...new Set(books.map((book) => book.category || "General"))].sort(),
+    [books]
+  );
+  const filteredBooks = useMemo(
+    () =>
+      activeCategory === "All subjects"
+        ? books
+        : books.filter(
+            (book) => (book.category || "General") === activeCategory
+          ),
+    [activeCategory, books]
+  );
+  const visibleBooks = filteredBooks.slice(0, visibleCount);
+
   useEffect(() => {
     fetchBooksAndRequests();
   }, []);
 
   function handleSearchSubmit(e) {
     e.preventDefault();
+    setActiveCategory("All subjects");
     fetchBooksAndRequests();
   }
 
@@ -111,7 +131,13 @@ export default function BookList({ role, onBorrowSuccess }) {
   }
 
   function openCreateModal() {
-    setFormData({ title: "", author: "", isbn: "", totalCopies: 1 });
+    setFormData({
+      title: "",
+      author: "",
+      category: "",
+      isbn: "",
+      totalCopies: 1,
+    });
     setIsCreating(true);
   }
 
@@ -120,6 +146,7 @@ export default function BookList({ role, onBorrowSuccess }) {
     setFormData({
       title: book.title || "",
       author: book.author || "",
+      category: book.category || "General",
       isbn: book.isbn || "",
       totalCopies: book.totalCopies ?? 1,
     });
@@ -159,7 +186,7 @@ export default function BookList({ role, onBorrowSuccess }) {
           <input
             type="text"
             className="form-control"
-            placeholder="Search by title, author, or ISBN..."
+            placeholder="Search by title, author, ISBN, or subject..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -172,6 +199,7 @@ export default function BookList({ role, onBorrowSuccess }) {
               className="btn btn-outline-secondary"
               onClick={() => {
                 setSearch("");
+                setActiveCategory("All subjects");
                 setTimeout(() => {
                   fetchBooksAndRequests();
                 }, 0);
@@ -206,15 +234,59 @@ export default function BookList({ role, onBorrowSuccess }) {
       <ErrorMessage message={error} onDismiss={() => setError("")} />
       <SuccessMessage message={success} onDismiss={() => setSuccess("")} />
 
+      {!loading && books.length > 0 && (
+        <section className="catalogue-toolbar mb-4" aria-label="Book subjects">
+          <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+            <div>
+              <p className="eyebrow mb-1">Explore the shelves</p>
+              <h3 className="h5 fw-bold mb-0">Browse by subject</h3>
+            </div>
+            <span className="text-secondary small">
+              Showing {filteredBooks.length} of {books.length} matching titles
+            </span>
+          </div>
+          <div className="subject-filters" role="group" aria-label="Filter by subject">
+            <button
+              type="button"
+              className={`subject-chip ${activeCategory === "All subjects" ? "active" : ""}`}
+              onClick={() => {
+                setActiveCategory("All subjects");
+                setVisibleCount(24);
+              }}
+            >
+              All subjects <span>{books.length}</span>
+            </button>
+            {categories.map((category) => {
+              const count = books.filter(
+                (book) => (book.category || "General") === category
+              ).length;
+              return (
+                <button
+                  type="button"
+                  className={`subject-chip ${activeCategory === category ? "active" : ""}`}
+                  key={category}
+                  onClick={() => {
+                    setActiveCategory(category);
+                    setVisibleCount(24);
+                  }}
+                >
+                  {category} <span>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {loading ? (
         <Loading message="Loading book catalogue..." />
-      ) : books.length === 0 ? (
+      ) : filteredBooks.length === 0 ? (
         <EmptyState
           title="No books found"
           message={
             search
               ? `No books match "${search}". Try searching for another title or author.`
-              : "There are currently no books in the catalogue."
+              : "There are no books in this subject yet."
           }
           action={
             isStaff && (
@@ -228,50 +300,39 @@ export default function BookList({ role, onBorrowSuccess }) {
           }
         />
       ) : (
-        <div className="table-responsive bg-white rounded shadow-sm border">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Title</th>
-                <th>Author</th>
-                <th>ISBN</th>
-                <th className="text-center">Availability</th>
-                <th className="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {books.map((book) => {
+        <>
+          <div className="book-grid">
+              {visibleBooks.map((book) => {
                 const available = book.availableCopies > 0;
                 const isPending = role === "member" && hasPendingRequest(book._id);
 
                 return (
-                  <tr key={book._id}>
-                    <td>
-                      <span className="fw-semibold text-dark">{book.title}</span>
-                    </td>
-                    <td>{book.author || "—"}</td>
-                    <td>
-                      <small className="text-secondary">{book.isbn || "—"}</small>
-                    </td>
-                    <td className="text-center">
-                      {available ? (
-                        <span className="badge bg-success-subtle text-success border border-success-subtle">
-                          {book.availableCopies} of {book.totalCopies} available
+                  <article className="book-card" key={book._id}>
+                    <div className="book-card-cover">
+                      <span className="book-cover-mark" aria-hidden="true">
+                        {(book.category || "General").slice(0, 1)}
+                      </span>
+                      <span className="book-category">{book.category || "General"}</span>
+                      <span className={`availability-dot ${available ? "available" : ""}`} />
+                    </div>
+                    <div className="book-card-body">
+                      <h3 className="book-title">{book.title}</h3>
+                      <p className="book-author">{book.author || "Author not listed"}</p>
+                      <div className="book-meta">
+                        <span>{book.isbn ? `ISBN ${book.isbn}` : "Academic collection"}</span>
+                        <span className={available ? "stock-available" : "stock-empty"}>
+                          {available
+                            ? `${book.availableCopies} of ${book.totalCopies} available`
+                            : "Currently unavailable"}
                         </span>
-                      ) : (
-                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
-                          Out of stock (0/{book.totalCopies})
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-end">
-                      <div className="d-inline-flex gap-2">
+                      </div>
+                      <div className="book-card-actions">
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-secondary"
                           onClick={() => setSelectedBook(book)}
                         >
-                          View Details
+                          Details
                         </button>
 
                         {role === "member" && (
@@ -308,13 +369,23 @@ export default function BookList({ role, onBorrowSuccess }) {
                           </>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </div>
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+          </div>
+          {visibleCount < filteredBooks.length && (
+            <div className="text-center mt-4">
+              <button
+                type="button"
+                className="btn btn-outline-primary px-4"
+                onClick={() => setVisibleCount((count) => count + 24)}
+              >
+                Show more books ({filteredBooks.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       {/* View Book Details Modal */}
@@ -343,6 +414,12 @@ export default function BookList({ role, onBorrowSuccess }) {
                   <div className="list-group-item d-flex justify-content-between px-0">
                     <span className="text-muted">ISBN</span>
                     <span className="fw-semibold">{selectedBook.isbn || "—"}</span>
+                  </div>
+                  <div className="list-group-item d-flex justify-content-between px-0">
+                    <span className="text-muted">Subject</span>
+                    <span className="fw-semibold">
+                      {selectedBook.category || "General"}
+                    </span>
                   </div>
                   <div className="list-group-item d-flex justify-content-between px-0">
                     <span className="text-muted">Total Copies</span>
@@ -455,6 +532,28 @@ export default function BookList({ role, onBorrowSuccess }) {
                         setFormData({ ...formData, author: e.target.value })
                       }
                     />
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label" htmlFor="book-category">
+                      Subject / domain
+                    </label>
+                    <input
+                      id="book-category"
+                      type="text"
+                      className="form-control"
+                      list="book-category-options"
+                      placeholder="e.g. Computer Science"
+                      value={formData.category}
+                      onChange={(e) =>
+                        setFormData({ ...formData, category: e.target.value })
+                      }
+                    />
+                    <datalist id="book-category-options">
+                      {categories.map((category) => (
+                        <option key={category} value={category} />
+                      ))}
+                    </datalist>
                   </div>
 
                   <div className="mb-3">

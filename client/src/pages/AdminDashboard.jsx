@@ -32,10 +32,13 @@ export default function AdminDashboard({ user }) {
           </div>
 
           <div className="alert alert-info mb-4">
-            Use the administrative controls below to register staff librarians or manage library catalogue books.
+            Create administrator and librarian accounts or manage the library catalogue.
           </div>
 
           <div className="d-flex flex-wrap gap-3">
+            <Link to="/admin/admins" className="btn btn-primary">
+              Manage Admins
+            </Link>
             <Link to="/admin/librarians" className="btn btn-primary">
               Manage Librarians
             </Link>

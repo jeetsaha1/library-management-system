@@ -8,12 +8,21 @@ const router = Router();
 // GET /api/books - Browse & search books (public or authenticated)
 router.get("/", async (req, res, next) => {
   try {
-    const { search } = req.query;
+    const { search, category } = req.query;
     const query = {};
+
+    if (typeof category === "string" && category.trim()) {
+      query.category = category.trim();
+    }
 
     if (search && search.trim()) {
       const regex = new RegExp(search.trim(), "i");
-      query.$or = [{ title: regex }, { author: regex }, { isbn: regex }];
+      query.$or = [
+        { title: regex },
+        { author: regex },
+        { isbn: regex },
+        { category: regex },
+      ];
     }
 
     const books = await Book.find(query).sort({ title: 1 }).lean();
@@ -50,7 +59,7 @@ router.get("/:id", async (req, res, next) => {
 // POST /api/books - Add book (librarian, admin)
 router.post("/", protect, authorize("admin", "librarian"), async (req, res, next) => {
   try {
-    const { title, author, isbn, totalCopies } = req.body;
+    const { title, author, isbn, category, totalCopies } = req.body;
 
     if (!title || typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
@@ -70,6 +79,10 @@ router.post("/", protect, authorize("admin", "librarian"), async (req, res, next
     const book = await Book.create({
       title: title.trim(),
       author: typeof author === "string" ? author.trim() : "",
+      category:
+        typeof category === "string" && category.trim()
+          ? category.trim()
+          : "General",
       isbn: typeof isbn === "string" ? isbn.trim() : "",
       totalCopies: parsedCopies,
       availableCopies: parsedCopies,
@@ -88,7 +101,14 @@ router.post("/", protect, authorize("admin", "librarian"), async (req, res, next
 // PUT /api/books/:id - Update book (librarian, admin)
 router.put("/:id", protect, authorize("admin", "librarian"), async (req, res, next) => {
   try {
-    const { title, author, isbn, totalCopies, availableCopies } = req.body;
+    const {
+      title,
+      author,
+      isbn,
+      category,
+      totalCopies,
+      availableCopies,
+    } = req.body;
     const book = await Book.findById(req.params.id);
 
     if (!book) {
@@ -110,6 +130,16 @@ router.put("/:id", protect, authorize("admin", "librarian"), async (req, res, ne
 
     if (author !== undefined) {
       book.author = typeof author === "string" ? author.trim() : "";
+    }
+
+    if (category !== undefined) {
+      if (typeof category !== "string" || !category.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Book category cannot be empty.",
+        });
+      }
+      book.category = category.trim();
     }
 
     if (isbn !== undefined) {

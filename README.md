@@ -11,6 +11,9 @@ A library management application built with React, Vite, Node.js, Express, Mongo
 - **Member**: Browse catalogue, search books by title/author/ISBN, view available copies, submit book borrowing requests, track pending/approved/rejected requests, view active loans, return books, track due dates, and monitor overdue fines.
 - **Librarian**: Review pending member requests with transactional **Approve** (issues active 7-day loan, updates inventory) and **Reject** (with optional reason, leaves copies unchanged), manual book issuance to registered members, process book returns with automatic fine calculation, manage book catalogue, and track overdue loans.
 - **Administrator**: Comprehensive dashboard, librarian account creation and management, full book catalogue management, and secure sign-out.
+- **Administrator accounts**: Existing administrators can create additional admin accounts; the API enforces admin-only access and a 12-character minimum password.
+- **Catalogue**: 240 sample academic titles organized into 15 subject areas, with category filtering and search.
+- **Appearance**: Shared light/dark theme toggle, saved across visits, with responsive layouts and reduced-motion support.
 
 ---
 
@@ -21,6 +24,8 @@ A library management application built with React, Vite, Node.js, Express, Mongo
 - **Database**: MongoDB (MongoDB Atlas / local container).
 - **Authentication**: JWT (JSON Web Tokens) with Bearer token authorization header and password hashing via bcryptjs.
 - **Environment**: Docker & Docker Compose.
+
+The starter catalogue is a generated academic demo collection (not an ISBN-verified bibliography). On startup, the server inserts missing seed records without overwriting existing books. You can add, edit, categorize, or remove books through the staff catalogue screens.
 
 ---
 
@@ -131,24 +136,68 @@ Approve Request                     Reject Request
 | `/api/users/members` | `GET` | Librarian, Admin | Retrieve list of registered library members |
 | `/api/users/librarians` | `GET` | Admin | List all registered librarians |
 | `/api/users/librarians` | `POST` | Admin | Create a new librarian account |
+| `/api/users/admins` | `GET` | Admin | List administrator accounts |
+| `/api/users/admins` | `POST` | Admin | Create another administrator account |
 
 ---
 
 ## 6. Test Commands
 
+### Run without Docker
+
+Install Node.js 24 or newer, then configure the project-root `.env` file with a reachable MongoDB connection string and a strong admin password (at least 12 characters). If needed, copy `.env.example` to `.env` and replace its placeholder values.
+
+From the project root, install dependencies:
+
+```powershell
+npm run setup
+```
+
+Stop any running LibTrack development server with `Ctrl+C` before reinstalling dependencies; the setup command checks ports `5000` and `5173` to avoid replacing files that are currently in use.
+
+Start the backend and frontend together (the first run also creates the admin account and inserts any missing starter catalogue titles):
+
+```powershell
+npm run dev
+```
+
+Open `http://localhost:5173`. The API is at `http://localhost:5000/api`. Press `Ctrl+C` in the terminal to stop both processes. MongoDB must be available separately; Docker is not required if using MongoDB Atlas or a local MongoDB installation.
+
+### Docker (optional)
+
+Docker Compose remains available as an alternative:
+
+```bash
+docker compose up -d --build
+```
+
+### Tests and production build
+
 Run the full automated test suite (fine calculation & request/approval workflow):
 ```bash
-docker compose exec server npm test
+npm --prefix server test
 ```
 
 Run only request & approval workflow tests:
 ```bash
-docker compose exec server npm run test:requests
+npm --prefix server run test:requests
 ```
 
-Run Vite production build check:
+Check the catalogue seed dataset:
 ```bash
-docker compose exec client npx vite build
+npm run test:catalogue
+```
+
+The request workflow tests need the app running (`npm run dev`) and access to the configured MongoDB database. Run the production frontend build with:
+
+```bash
+npm run build
+```
+
+Test admin account creation and role restrictions while the app is running:
+
+```powershell
+npm --prefix server run test:admins
 ```
 
 ---

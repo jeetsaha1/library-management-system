@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   createLibrarian,
   getLibrarians,
+  createAdmin,
+  getAdmins,
   getMembers,
 } from "../controllers/userController.js";
 import {
@@ -25,6 +27,21 @@ router.get(
   protect,
   authorize("admin"),
   getLibrarians
+);
+
+// Only existing admins can create or list administrator accounts.
+router.post(
+  "/admins",
+  protect,
+  authorize("admin"),
+  createAdmin
+);
+
+router.get(
+  "/admins",
+  protect,
+  authorize("admin"),
+  getAdmins
 );
 
 // Librarians and admins can view registered members (for book issuing)

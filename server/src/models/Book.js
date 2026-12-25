@@ -13,6 +13,11 @@ const bookSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    category: {
+      type: String,
+      trim: true,
+      default: "General",
+    },
     isbn: {
       type: String,
       trim: true,

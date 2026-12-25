@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-export default function Navbar({ user, onLogout }) {
+export default function Navbar({ user, onLogout, theme, onThemeToggle }) {
   const navigate = useNavigate();
 
   function handleSignOut() {
@@ -25,8 +25,9 @@ export default function Navbar({ user, onLogout }) {
           LibTrack
         </Link>
 
-        {user && (
-          <div className="d-flex flex-wrap align-items-center gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          {user && (
+            <>
             {role === "member" && (
               <>
                 <Link to="/member/dashboard" className="btn btn-sm btn-outline-light">
@@ -72,6 +73,9 @@ export default function Navbar({ user, onLogout }) {
                 <Link to="/admin/librarians" className="btn btn-sm btn-outline-light">
                   Manage Librarians
                 </Link>
+                <Link to="/admin/admins" className="btn btn-sm btn-outline-light">
+                  Manage Admins
+                </Link>
                 <Link to="/admin/books" className="btn btn-sm btn-outline-light">
                   Manage Books
                 </Link>
@@ -89,8 +93,21 @@ export default function Navbar({ user, onLogout }) {
                 Sign out
               </button>
             </div>
-          </div>
-        )}
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-light theme-toggle"
+            onClick={onThemeToggle}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            aria-pressed={theme === "dark"}
+          >
+            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+            <span className="theme-toggle-label">
+              {theme === "dark" ? "Light" : "Dark"}
+            </span>
+          </button>
+        </div>
       </div>
     </nav>
   );

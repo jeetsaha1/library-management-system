@@ -1,0 +1,12 @@
+{
+  "name": "libtrack",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "dev": "node scripts/dev.js",
+    "build": "npm --prefix client run build",
+    "test:catalogue": "npm --prefix server run test:catalogue"
+  }
+}

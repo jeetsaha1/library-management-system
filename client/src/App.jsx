@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -17,6 +17,7 @@ import LibrarianBorrowings from "./pages/LibrarianBorrowings";
 import LibrarianRequests from "./pages/LibrarianRequests";
 import AdminDashboard from "./pages/AdminDashboard";
 import Librarians from "./pages/Librarians";
+import Admins from "./pages/Admins";
 import BooksPage from "./pages/BooksPage";
 
 function getSavedUser() {
@@ -25,6 +26,14 @@ function getSavedUser() {
     return saved ? JSON.parse(saved) : null;
   } catch {
     return null;
+  }
+}
+
+function getSavedTheme() {
+  try {
+    return localStorage.getItem("libtrack_theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
   }
 }
 
@@ -102,6 +111,20 @@ function AuthPage({ user, onLoginSuccess }) {
 
 export default function App() {
   const [user, setUser] = useState(getSavedUser);
+  const [theme, setTheme] = useState(getSavedTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("libtrack_theme", theme);
+    } catch {
+      // The selected theme remains active for this page session.
+    }
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme((currentTheme) => (currentTheme === "light" ? "dark" : "light"));
+  }
 
   function handleLogout() {
     sessionStorage.removeItem("libtrack_token");
@@ -125,8 +148,13 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <main className="min-vh-100 bg-light d-flex flex-column">
-        <Navbar user={user} onLogout={handleLogout} />
+      <main className="app-shell min-vh-100 bg-light d-flex flex-column">
+        <Navbar
+          user={user}
+          onLogout={handleLogout}
+          theme={theme}
+          onThemeToggle={toggleTheme}
+        />
 
         <div className="flex-grow-1">
           <Routes>
@@ -230,6 +258,14 @@ export default function App() {
               element={
                 <ProtectedRoute user={user} allowedRoles={["admin"]}>
                   <Librarians />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/admins"
+              element={
+                <ProtectedRoute user={user} allowedRoles={["admin"]}>
+                  <Admins />
                 </ProtectedRoute>
               }
             />
